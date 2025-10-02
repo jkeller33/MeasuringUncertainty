@@ -1,0 +1,402 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Graduated Cylinder Reading Game</title>
+    <style>
+        body { 
+            margin: 0; 
+            padding: 20px; 
+            background: #f0f0f0; 
+            font-family: Arial, sans-serif;
+            text-align: center;
+        }
+        .game-container {
+            max-width: 600px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+        .cylinder {
+            position: relative;
+            margin: 20px auto;
+            display: inline-block;
+        }
+        .graduated-cylinder {
+            position: relative;
+            background: linear-gradient(to right, rgba(240,240,240,0.8), rgba(255,255,255,0.9));
+            border: 2px solid #333;
+            border-radius: 3px;
+            margin: 0 auto;
+        }
+        .cylinder-base {
+            background: #FFD700;
+            border: 2px solid #333;
+            border-top: none;
+            margin: 0 auto;
+            height: 20px;
+        }
+        .cylinder-spout {
+            background: linear-gradient(to right, rgba(240,240,240,0.8), rgba(255,255,255,0.9));
+            border: 2px solid #333;
+            border-bottom: none;
+            margin: 0 auto;
+            height: 15px;
+        }
+        .markings {
+            position: absolute;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+        .marking {
+            position: absolute;
+            right: -40px;
+            font-size: 12px;
+            font-weight: bold;
+            color: #333;
+            top: -6px;
+        }
+        .major-mark {
+            border-right: 20px solid #333;
+            height: 2px;
+        }
+        .minor-mark {
+            border-right: 12px solid #666;
+            height: 1px;
+        }
+        .water {
+            position: absolute;
+            bottom: 0;
+            left: 2px;
+            right: 2px;
+            background: linear-gradient(to right, #87CEEB, #4682B4);
+            opacity: 0.8;
+        }
+        .markings {
+            position: absolute;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+        .major-mark {
+            position: absolute;
+            right: -25px;
+            border-right: 15px solid #333;
+            height: 1px;
+            width: 100%;
+        }
+        .minor-mark {
+            position: absolute;
+            right: -15px;
+            border-right: 8px solid #333;
+            height: 1px;
+            width: 100%;
+        }
+        .marking-label {
+            position: absolute;
+            right: -45px;
+            top: -8px;
+            font-size: 12px;
+            font-weight: bold;
+            color: #333;
+        }
+        .meniscus {
+            position: absolute;
+            top: -1px;
+            left: 2px;
+            right: 2px;
+            height: 3px;
+            background: linear-gradient(to right, #4682B4, #87CEEB, #4682B4);
+            border-radius: 0 0 100% 100%;
+            opacity: 0.9;
+        }
+        .controls {
+            margin: 30px 0;
+        }
+        input[type="number"] {
+            width: 120px;
+            padding: 10px;
+            font-size: 16px;
+            margin: 10px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+        }
+        button {
+            padding: 12px 20px;
+            font-size: 16px;
+            background: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 10px;
+        }
+        button:hover {
+            background: #45a049;
+        }
+        .feedback {
+            font-size: 24px;
+            font-weight: bold;
+            margin: 20px;
+            min-height: 30px;
+        }
+        .correct { color: #4CAF50; }
+        .wrong { color: #f44336; }
+        .score {
+            font-size: 20px;
+            margin: 20px;
+            font-weight: bold;
+        }
+        .game-over {
+            font-size: 28px;
+            color: #4CAF50;
+            margin: 30px;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <h1>Graduated Cylinder Reading Game</h1>
+        <div class="score">Score: <span id="score">0</span> / 3</div>
+        
+        <div id="cylinder-container"></div>
+        
+        <div class="controls">
+            <div>
+                <label>Enter the water volume: </label>
+                <input type="number" id="answer" step="0.01" placeholder="0.00">
+                <span id="units"></span>
+            </div>
+            <button onclick="checkAnswer()">Check Answer</button>
+            <button onclick="nextRound()" style="display:none;" id="nextBtn">Next Round</button>
+        </div>
+        
+        <div class="feedback" id="feedback"></div>
+        
+        <div id="game-over" class="game-over" style="display:none;">
+            🎉 Congratulations! You scored 3/3! 🎉
+        </div>
+    </div>
+    
+    <script>
+        let score = 0;
+        let currentGlassware = null;
+        let actualVolume = 0;
+        let tolerance = 0;
+        
+        const glassware = [
+            {
+                name: '10 mL Graduated Cylinder (1 mL markings)',
+                maxVolume: 10,
+                width: 60,
+                height: 400,
+                spoutWidth: 30,
+                baseWidth: 80,
+                decimalPlaces: 1,
+                tolerance: 0.3,
+                majorInterval: 1,
+                minorInterval: 1
+            },
+            {
+                name: '1 mL Graduated Cylinder (0.1 mL markings)',
+                maxVolume: 1,
+                width: 50,
+                height: 400,
+                spoutWidth: 25,
+                baseWidth: 70,
+                decimalPlaces: 2,
+                tolerance: 0.03,
+                majorInterval: 0.5,
+                minorInterval: 0.1
+            },
+            {
+                name: '100 mL Graduated Cylinder (10 mL markings)',
+                maxVolume: 100,
+                width: 80,
+                height: 500,
+                spoutWidth: 40,
+                baseWidth: 100,
+                decimalPlaces: 0,
+                tolerance: 3,
+                majorInterval: 10,
+                minorInterval: 10
+            },
+            {
+                name: '1000 mL Graduated Cylinder (100 mL markings)',
+                maxVolume: 1000,
+                width: 100,
+                height: 600,
+                spoutWidth: 50,
+                baseWidth: 120,
+                decimalPlaces: 0,
+                tolerance: 300,
+                majorInterval: 100,
+                minorInterval: 100
+            }
+        ];
+        
+        function createGlassware(glass) {
+            const container = document.getElementById('cylinder-container');
+            container.innerHTML = '';
+            
+            const cylinderDiv = document.createElement('div');
+            cylinderDiv.className = 'cylinder';
+            
+            // Generate random water level
+            const minVolume = glass.maxVolume * 0.2;
+            const maxVolume = glass.maxVolume * 0.8;
+            actualVolume = Math.random() * (maxVolume - minVolume) + minVolume;
+            
+            // Create spout
+            const spout = document.createElement('div');
+            spout.className = 'cylinder-spout';
+            spout.style.width = glass.spoutWidth + 'px';
+            
+            // Create main cylinder body
+            const body = document.createElement('div');
+            body.className = 'graduated-cylinder';
+            body.style.width = glass.width + 'px';
+            body.style.height = glass.height + 'px';
+            
+            // Create water (position based on bottom of meniscus)
+            const waterHeight = (actualVolume / glass.maxVolume) * glass.height;
+            const water = document.createElement('div');
+            water.className = 'water';
+            water.style.height = waterHeight + 'px';
+            
+            // Create meniscus
+            const meniscus = document.createElement('div');
+            meniscus.className = 'meniscus';
+            water.appendChild(meniscus);
+            
+            // Create markings
+            const markings = document.createElement('div');
+            markings.className = 'markings';
+            
+            // Add all markings from 0 to max volume
+            for(let vol = 0; vol <= glass.maxVolume; vol += glass.minorInterval) {
+                const mark = document.createElement('div');
+                const position = (vol / glass.maxVolume) * glass.height;
+                const isMajor = vol % glass.majorInterval === 0;
+                
+                mark.className = isMajor ? 'major-mark' : 'minor-mark';
+                mark.style.bottom = position + 'px';
+                
+                // Add number labels to major marks
+                if(isMajor) {
+                    const label = document.createElement('span');
+                    label.className = 'marking-label';
+                    if(glass.minorInterval < 1) {
+                        label.textContent = vol.toFixed(1);
+                    } else {
+                        label.textContent = vol;
+                    }
+                    mark.appendChild(label);
+                }
+                
+                markings.appendChild(mark);
+            }
+            
+            // Create yellow base
+            const base = document.createElement('div');
+            base.className = 'cylinder-base';
+            base.style.width = glass.baseWidth + 'px';
+            
+            body.appendChild(water);
+            body.appendChild(markings);
+            
+            cylinderDiv.appendChild(spout);
+            cylinderDiv.appendChild(body);
+            cylinderDiv.appendChild(base);
+            
+            const title = document.createElement('div');
+            title.style.marginTop = '15px';
+            title.style.fontWeight = 'bold';
+            title.style.fontSize = '16px';
+            title.textContent = glass.name;
+            
+            cylinderDiv.appendChild(title);
+            container.appendChild(cylinderDiv);
+            
+            document.getElementById('units').textContent = 'mL';
+            
+            const input = document.getElementById('answer');
+            input.step = glass.decimalPlaces === 2 ? '0.01' : glass.decimalPlaces === 1 ? '0.1' : '1';
+            input.placeholder = glass.decimalPlaces === 2 ? '0.00' : glass.decimalPlaces === 1 ? '0.0' : '0';
+        }
+        
+        function checkAnswer() {
+            const userInput = document.getElementById('answer').value;
+            const userAnswer = parseFloat(userInput);
+            
+            if(isNaN(userAnswer)) {
+                document.getElementById('feedback').innerHTML = '<span class="wrong">Please enter a valid number!</span>';
+                return;
+            }
+            
+            // Check decimal places
+            const decimalCount = userInput.includes('.') ? userInput.split('.')[1].length : 0;
+            if(decimalCount !== currentGlassware.decimalPlaces) {
+                const correctAnswer = parseFloat(actualVolume.toFixed(currentGlassware.decimalPlaces));
+                document.getElementById('feedback').innerHTML = `<span class="wrong">WRONG! Incorrect decimal places. The correct answer is ${correctAnswer.toFixed(currentGlassware.decimalPlaces)} mL</span>`;
+                document.getElementById('nextBtn').style.display = 'inline-block';
+                document.querySelector('button').disabled = true;
+                return;
+            }
+            
+            const correctAnswer = parseFloat(actualVolume.toFixed(currentGlassware.decimalPlaces));
+            const lowerBound = correctAnswer - currentGlassware.tolerance;
+            const upperBound = correctAnswer + currentGlassware.tolerance;
+            
+            if(userAnswer >= lowerBound && userAnswer <= upperBound) {
+                score++;
+                document.getElementById('feedback').innerHTML = `<span class="correct">CORRECT! The answer is ${correctAnswer.toFixed(currentGlassware.decimalPlaces)} mL</span>`;
+                document.getElementById('score').textContent = score;
+                
+                if(score >= 3) {
+                    document.getElementById('game-over').style.display = 'block';
+                    document.querySelector('button').style.display = 'none';
+                    document.getElementById('answer').disabled = true;
+                } else {
+                    document.getElementById('nextBtn').style.display = 'inline-block';
+                }
+            } else {
+                document.getElementById('feedback').innerHTML = `<span class="wrong">WRONG! The correct answer is ${correctAnswer.toFixed(currentGlassware.decimalPlaces)} mL</span>`;
+                document.getElementById('nextBtn').style.display = 'inline-block';
+            }
+            
+            document.querySelector('button').disabled = true;
+        }
+        
+        function nextRound() {
+            document.getElementById('feedback').textContent = '';
+            document.getElementById('answer').value = '';
+            document.getElementById('answer').disabled = false;
+            document.querySelector('button').disabled = false;
+            document.getElementById('nextBtn').style.display = 'none';
+            
+            startNewRound();
+        }
+        
+        function startNewRound() {
+            currentGlassware = glassware[Math.floor(Math.random() * glassware.length)];
+            createGlassware(currentGlassware);
+        }
+        
+        // Start the game
+        startNewRound();
+        
+        // Allow Enter key to check answer
+        document.getElementById('answer').addEventListener('keypress', function(e) {
+            if(e.key === 'Enter' && !document.querySelector('button').disabled) {
+                checkAnswer();
+            }
+        });
+    </script>
+</body>
+</html>
